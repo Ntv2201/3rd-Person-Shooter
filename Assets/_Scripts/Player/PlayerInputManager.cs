@@ -1,78 +1,35 @@
-using Unity.VisualScripting;
-using UnityEditor.Rendering;
+using System;
 using UnityEngine;
 
 public class PlayerInputManager : MonoBehaviour
 {
-    // find a way to read values of keyboard or joystick 
-    // move character based on those values
-
-    private CharacterController characterController;
-
-    [SerializeField] private float horizontalInput;
-    [SerializeField] private float verticalInput;
-    [SerializeField] private float moveSpeed = 5;
-    private float rotateSpeed = 30f;
-    private CameraController cameraController;
-    InputActions inputActions;
-    public Vector2 moveDirection;
-
-    private void Awake()
-    {
-        characterController = GetComponent<CharacterController>();
-        cameraController = GetComponentInChildren<CameraController>();
-    }
-
-    private void Update()
-    {
-        HandleMovement();
-        HandleRotation();
-    }
+    private InputActions inputActions;
+    public Vector2 MoveDirection { get; private set; }
+    public event Action OnJumpPressed;
+    public event Action OnDashPressed;
 
     private void OnEnable()
     {
-        if(inputActions == null)
+        if (inputActions == null)
         {
             inputActions = new InputActions();
 
-            inputActions.Player.Move.performed += ctx => moveDirection = ctx.ReadValue<Vector2>();
+            // Đọc giá trị khi di chuyển và reset về (0,0) khi nhả phím
+            inputActions.Player.Move.performed += ctx => MoveDirection = ctx.ReadValue<Vector2>();
+            inputActions.Player.Move.canceled += ctx => MoveDirection = Vector2.zero;
+            
+            inputActions.Player.Dash.performed += ctx => OnDashPressed?.Invoke();
+
+            // Khi bấm Jump thì báo cho các script đang lắng nghe (như PlayerMovement)
+            inputActions.Player.Jump.performed += ctx => OnJumpPressed?.Invoke();
         }
+
         inputActions.Enable();
     }
 
-    private void HandleRotation()
+    private void OnDisable()
     {
-        Vector3 cameraForward = cameraController.transform.forward;
-
-        cameraForward.y = 0f;
-
-        if(cameraForward != Vector3.zero)
-        {
-            Quaternion targetRotation = Quaternion.LookRotation(cameraForward);
-
-            transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, rotateSpeed * Time.deltaTime);
-        }
-
+        // Tắt InputActions khi object bị ẩn/hủy để tránh rò rỉ bộ nhớ
+        inputActions?.Disable();
     }
-
-    private void HandleMovement()
-    {
-
-        Vector3 cameraForward = cameraController.transform.forward;
-        Vector3 cameraRight = cameraController.transform.right;
-
-        cameraForward.y = 0; cameraRight.y = 0;
-
-        cameraForward.Normalize();
-        cameraRight.Normalize();
-
-        Vector3 moveDir = cameraForward * moveDirection.y + cameraRight * moveDirection.x;
-        moveDir.Normalize();
-
-        characterController.Move(moveDir * moveSpeed * Time.deltaTime);
-
-    }
-
-
-
 }
